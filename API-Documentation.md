@@ -13,6 +13,8 @@ LogLynx provides a comprehensive REST API for programmatic access to all analyti
 ## Table of Contents
 
 - [Health Check](#health-check)
+- [Service Filtering](#service-filtering)
+- [Hide My Traffic](#hide-my-traffic)
 - [Summary Statistics](#summary-statistics)
 - [Timeline Data](#timeline-data)
 - [Top Statistics](#top-statistics)
@@ -49,6 +51,134 @@ curl http://localhost:8080/health
 
 ---
 
+## Service Filtering
+
+Most endpoints support advanced service-based filtering to help you analyze specific services, backends, or hosts.
+
+### Service Types
+
+LogLynx intelligently identifies services using three types (in priority order):
+
+1. **`backend_name`** - Traefik backend name (highest priority)
+2. **`backend_url`** - Backend URL  
+3. **`host`** - HTTP Host header (lowest priority)
+
+### Single Service Filtering
+
+Filter by a single service using these parameters:
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `service` | string | - | Service name to filter by |
+| `service_type` | enum | `auto` | Type of service identifier: `auto`, `backend_name`, `backend_url`, or `host` |
+| `host` | string | - | **Legacy parameter** - Equivalent to `service` with `service_type=auto` |
+
+**Examples:**
+
+```bash
+# Auto-detect service type (default)
+curl "http://localhost:8080/api/v1/stats/summary?service=api-service"
+
+# Filter specifically by backend name
+curl "http://localhost:8080/api/v1/stats/summary?service=api-service&service_type=backend_name"
+
+# Filter by host header
+curl "http://localhost:8080/api/v1/stats/summary?service=api.example.com&service_type=host"
+
+# Legacy host parameter (backward compatible)
+curl "http://localhost:8080/api/v1/stats/summary?host=api-service"
+```
+
+### Multi-Service Filtering
+
+Filter across multiple services simultaneously using array parameters:
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `services[]` | string[] | Array of service names (can be repeated) |
+| `service_types[]` | enum[] | Corresponding array of service types (must match length of `services[]`) |
+
+**Example:**
+
+```bash
+# Filter for two services with different types
+curl "http://localhost:8080/api/v1/stats/summary?services[]=api-service&service_types[]=backend_name&services[]=web.example.com&service_types[]=host"
+
+# Filter multiple backends
+curl "http://localhost:8080/api/v1/stats/timeline?services[]=api-prod&service_types[]=backend_name&services[]=api-staging&service_types[]=backend_name&hours=24"
+```
+
+### Service Discovery
+
+Use the `/services` endpoint to discover available services:
+
+```bash
+curl http://localhost:8080/api/v1/services
+```
+
+**Response:**
+```json
+[
+  {
+    "name": "api-service-prod",
+    "type": "backend_name",
+    "count": 45632
+  },
+  {
+    "name": "http://api:8080",
+    "type": "backend_url",
+    "count": 23451
+  },
+  {
+    "name": "web.example.com",
+    "type": "host",
+    "count": 12345
+  }
+]
+```
+
+---
+
+## Hide My Traffic
+
+Endpoints that return request data support excluding your own IP address from results.
+
+### Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `exclude_own_ip` | boolean | `false` | Set to `true` to exclude requests from your IP |
+| `exclude_services[]` | string[] | - | Optional: Service names to exclude your IP from (if omitted, excludes from ALL services) |
+| `exclude_service_types[]` | enum[] | - | Corresponding service types for `exclude_services[]` |
+
+### Examples
+
+**Hide my traffic from all services:**
+```bash
+curl "http://localhost:8080/api/v1/stats/summary?exclude_own_ip=true"
+```
+
+**Hide my traffic only on specific services:**
+```bash
+curl "http://localhost:8080/api/v1/requests/recent?exclude_own_ip=true&exclude_services[]=admin-panel&exclude_service_types[]=backend_name"
+```
+
+**Combine with service filtering:**
+```bash
+# View api-service stats excluding my own requests
+curl "http://localhost:8080/api/v1/stats/summary?service=api-service&service_type=backend_name&exclude_own_ip=true"
+```
+
+### How It Works
+
+- The server automatically detects your IP address from the request
+- When `exclude_own_ip=true` is set:
+  - Without `exclude_services[]`: Your IP is excluded from **all services**
+  - With `exclude_services[]`: Your IP is excluded only from the **specified services**
+- Perfect for getting accurate analytics when testing or administering your services
+
+---
+
 ## Summary Statistics
 
 ### GET /api/v1/stats/summary
@@ -56,13 +186,30 @@ curl http://localhost:8080/health
 Returns overall statistics including total requests, unique visitors, bandwidth, and success rates.
 
 **Query Parameters:**
-- `host` (optional, string) - Filter by backend/service name
+- `service` (optional, string) - Service name to filter by
+- `service_type` (optional, enum: `auto`, `backend_name`, `backend_url`, `host`) - Type of service identifier (default: `auto`)
+- `services[]` (optional, string[]) - Array of service names for multi-service filtering
+- `service_types[]` (optional, enum[]) - Corresponding array of service types
+- `host` (optional, string) - **Legacy parameter** - Equivalent to `service` with `service_type=auto`
+- `exclude_own_ip` (optional, boolean) - Exclude requests from your IP (default: `false`)
+- `exclude_services[]` (optional, string[]) - Services to exclude your IP from (used with `exclude_own_ip=true`)
+- `exclude_service_types[]` (optional, enum[]) - Service types for `exclude_services[]`
 
 **Request:**
 ```bash
+# Basic summary
 curl http://localhost:8080/api/v1/stats/summary
 
-# Filter by service
+# Filter by single service
+curl "http://localhost:8080/api/v1/stats/summary?service=api-service&service_type=backend_name"
+
+# Filter by multiple services
+curl "http://localhost:8080/api/v1/stats/summary?services[]=api-prod&service_types[]=backend_name&services[]=api-staging&service_types[]=backend_name"
+
+# Exclude your own traffic
+curl "http://localhost:8080/api/v1/stats/summary?exclude_own_ip=true"
+
+# Legacy host parameter (backward compatible)
 curl "http://localhost:8080/api/v1/stats/summary?host=my-service"
 ```
 
@@ -89,8 +236,15 @@ curl "http://localhost:8080/api/v1/stats/summary?host=my-service"
 Returns time-series data for requests, visitors, bandwidth, and response times.
 
 **Query Parameters:**
-- `host` (optional, string) - Filter by backend/service name
+- `service` (optional, string) - Service name to filter by
+- `service_type` (optional, enum) - Type of service identifier (default: `auto`)
+- `services[]` (optional, string[]) - Array of service names for multi-service filtering
+- `service_types[]` (optional, enum[]) - Corresponding array of service types
+- `host` (optional, string) - **Legacy parameter** - Filter by backend/service name
 - `hours` (optional, integer 1-8760, default 168) - Number of hours to look back
+- `exclude_own_ip` (optional, boolean) - Exclude requests from your IP
+- `exclude_services[]` (optional, string[]) - Services to exclude your IP from
+- `exclude_service_types[]` (optional, enum[]) - Service types for `exclude_services[]`
 
 **Request:**
 ```bash
@@ -101,7 +255,10 @@ curl http://localhost:8080/api/v1/stats/timeline
 curl "http://localhost:8080/api/v1/stats/timeline?hours=24"
 
 # Filter by service
-curl "http://localhost:8080/api/v1/stats/timeline?host=api.example.com&hours=48"
+curl "http://localhost:8080/api/v1/stats/timeline?service=api-service&service_type=backend_name&hours=48"
+
+# Multi-service with exclude own IP
+curl "http://localhost:8080/api/v1/stats/timeline?services[]=api&service_types[]=backend_name&services[]=web&service_types[]=host&exclude_own_ip=true&hours=24"
 ```
 
 **Response:**
@@ -129,12 +286,22 @@ curl "http://localhost:8080/api/v1/stats/timeline?host=api.example.com&hours=48"
 Returns status code distribution over time for stacked area charts.
 
 **Query Parameters:**
-- `host` (optional, string) - Filter by backend/service name
+- `service` (optional, string) - Service name to filter by
+- `service_type` (optional, enum) - Type of service identifier (default: `auto`)
+- `services[]` (optional, string[]) - Array of service names for multi-service filtering
+- `service_types[]` (optional, enum[]) - Corresponding array of service types
+- `host` (optional, string) - **Legacy parameter** - Filter by backend/service name
 - `hours` (optional, integer 1-8760, default 168) - Number of hours to look back
+- `exclude_own_ip` (optional, boolean) - Exclude requests from your IP
+- `exclude_services[]` (optional, string[]) - Services to exclude your IP from
+- `exclude_service_types[]` (optional, enum[]) - Service types for `exclude_services[]`
 
 **Request:**
 ```bash
 curl "http://localhost:8080/api/v1/stats/timeline/status-codes?hours=24"
+
+# With service filter
+curl "http://localhost:8080/api/v1/stats/timeline/status-codes?service=api-service&service_type=backend_name&hours=48"
 ```
 
 **Response:**
@@ -155,12 +322,22 @@ curl "http://localhost:8080/api/v1/stats/timeline/status-codes?hours=24"
 Returns hourly traffic data grouped by day of week for heatmap visualization.
 
 **Query Parameters:**
-- `host` (optional, string) - Filter by backend/service name
+- `service` (optional, string) - Service name to filter by
+- `service_type` (optional, enum) - Type of service identifier (default: `auto`)
+- `services[]` (optional, string[]) - Array of service names for multi-service filtering
+- `service_types[]` (optional, enum[]) - Corresponding array of service types
+- `host` (optional, string) - **Legacy parameter** - Filter by backend/service name
 - `days` (optional, integer 1-365, default 30) - Number of days to analyze
+- `exclude_own_ip` (optional, boolean) - Exclude requests from your IP
+- `exclude_services[]` (optional, string[]) - Services to exclude your IP from
+- `exclude_service_types[]` (optional, enum[]) - Service types for `exclude_services[]`
 
 **Request:**
 ```bash
 curl "http://localhost:8080/api/v1/stats/heatmap/traffic?days=30"
+
+# With service filter
+curl "http://localhost:8080/api/v1/stats/heatmap/traffic?service=web-app&service_type=host&days=14"
 ```
 
 **Response:**
@@ -188,12 +365,22 @@ curl "http://localhost:8080/api/v1/stats/heatmap/traffic?days=30"
 Returns the most accessed paths/URLs with hits, visitors, response time, and bandwidth.
 
 **Query Parameters:**
-- `host` (optional, string) - Filter by backend/service name
+- `service` (optional, string) - Service name to filter by
+- `service_type` (optional, enum) - Type of service identifier (default: `auto`)
+- `services[]` (optional, string[]) - Array of service names for multi-service filtering
+- `service_types[]` (optional, enum[]) - Corresponding array of service types
+- `host` (optional, string) - **Legacy parameter** - Filter by backend/service name
 - `limit` (optional, integer 1-100, default 10) - Number of results
+- `exclude_own_ip` (optional, boolean) - Exclude requests from your IP
+- `exclude_services[]` (optional, string[]) - Services to exclude your IP from
+- `exclude_service_types[]` (optional, enum[]) - Service types for `exclude_services[]`
 
 **Request:**
 ```bash
 curl "http://localhost:8080/api/v1/stats/top/paths?limit=20"
+
+# With service filter and exclude own IP
+curl "http://localhost:8080/api/v1/stats/top/paths?service=api-service&service_type=backend_name&exclude_own_ip=true&limit=20"
 ```
 
 **Response:**
@@ -643,9 +830,16 @@ curl http://localhost:8080/api/v1/stats/performance/response-time
 Returns the most recent HTTP requests with full details.
 
 **Query Parameters:**
-- `host` (optional, string) - Filter by backend/service name
+- `service` (optional, string) - Service name to filter by
+- `service_type` (optional, enum) - Type of service identifier (default: `auto`)
+- `services[]` (optional, string[]) - Array of service names for multi-service filtering
+- `service_types[]` (optional, enum[]) - Corresponding array of service types
+- `host` (optional, string) - **Legacy parameter** - Filter by backend/service name
 - `limit` (optional, integer 1-1000, default 100) - Number of results
 - `offset` (optional, integer >= 0, default 0) - Pagination offset
+- `exclude_own_ip` (optional, boolean) - Exclude requests from your IP
+- `exclude_services[]` (optional, string[]) - Services to exclude your IP from
+- `exclude_service_types[]` (optional, enum[]) - Service types for `exclude_services[]`
 
 **Request:**
 ```bash
@@ -657,6 +851,12 @@ curl "http://localhost:8080/api/v1/requests/recent?limit=50"
 
 # Pagination (skip first 100)
 curl "http://localhost:8080/api/v1/requests/recent?limit=100&offset=100"
+
+# Filter by service and exclude own IP
+curl "http://localhost:8080/api/v1/requests/recent?service=api-service&exclude_own_ip=true&limit=50"
+
+# Hide my traffic only on admin panel
+curl "http://localhost:8080/api/v1/requests/recent?exclude_own_ip=true&exclude_services[]=admin-panel&exclude_service_types[]=backend_name"
 ```
 
 **Response:**
@@ -1079,9 +1279,48 @@ curl "http://localhost:8080/api/v1/ip/192.168.1.100/recent-requests?limit=25"
 
 ## Utility Endpoints
 
-### GET /api/v1/domains
+### GET /api/v1/services
 
-Returns a list of available backend services for filtering.
+Returns a list of all available services with their identification types and request counts.
+
+**Request:**
+```bash
+curl http://localhost:8080/api/v1/services
+```
+
+**Response:**
+```json
+[
+  {
+    "name": "api-service-prod",
+    "type": "backend_name",
+    "count": 45632
+  },
+  {
+    "name": "http://api:8080",
+    "type": "backend_url",
+    "count": 23451
+  },
+  {
+    "name": "web.example.com",
+    "type": "host",
+    "count": 12345
+  }
+]
+```
+
+**Service Types** (priority-based):
+1. `backend_name` - Traefik backend name (highest priority)
+2. `backend_url` - Backend URL
+3. `host` - HTTP Host header (lowest priority)
+
+Use this endpoint to discover available services for filtering in other API calls.
+
+### GET /api/v1/domains (DEPRECATED)
+
+**Deprecated**: Use `/api/v1/services` endpoint instead for better service identification.
+
+Returns a list of available backend names for filtering (only returns backend_name field values).
 
 **Request:**
 ```bash
@@ -1092,12 +1331,12 @@ curl http://localhost:8080/api/v1/domains
 ```json
 [
   {
-    "domain": "api.example.com",
-    "requests": 45632
+    "domain": "api-service-prod",
+    "request_count": 45632
   },
   {
-    "domain": "web.example.com",
-    "requests": 23451
+    "domain": "web-service",
+    "request_count": 23451
   }
 ]
 ```
@@ -1130,13 +1369,37 @@ curl http://localhost:8080/api/v1/stats/log-processing
 
 Most endpoints support the following optional query parameters:
 
+### Service Filtering Parameters
+
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `host` | string | - | Filter results by backend/service name (exact match) |
-| `limit` | integer | varies | Maximum number of results to return |
-| `hours` | integer | 168 | Number of hours to look back (1-8760) |
-| `days` | integer | 30 | Number of days to analyze (1-365) |
+| `service` | string | - | Service name to filter by |
+| `service_type` | enum | `auto` | Type of service identifier: `auto`, `backend_name`, `backend_url`, `host` |
+| `services[]` | string[] | - | Array of service names for multi-service filtering |
+| `service_types[]` | enum[] | - | Corresponding array of service types |
+| `host` | string | - | **Legacy parameter** - Filter by backend/service name (equivalent to `service` with `service_type=auto`) |
+
+### Hide My Traffic Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `exclude_own_ip` | boolean | `false` | Exclude requests from your IP address |
+| `exclude_services[]` | string[] | - | Service names to exclude your IP from (if omitted, excludes from all) |
+| `exclude_service_types[]` | enum[] | - | Service types corresponding to `exclude_services[]` |
+
+### Pagination & Limits
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `limit` | integer | varies | Maximum number of results to return (range varies by endpoint) |
 | `offset` | integer | 0 | Pagination offset for result sets |
+
+### Time Range Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `hours` | integer | 168 | Number of hours to look back (1-8760, up to 1 year) |
+| `days` | integer | 30 | Number of days to analyze (1-365) |
 
 ---
 
@@ -1265,9 +1528,12 @@ setInterval(async () => {
 ### Custom Analytics Report
 ```bash
 # Generate a report for specific service in last 7 days
-curl "http://localhost:8080/api/v1/stats/summary?host=api.example.com" > summary.json
-curl "http://localhost:8080/api/v1/stats/timeline?host=api.example.com&hours=168" > timeline.json
-curl "http://localhost:8080/api/v1/stats/top/paths?host=api.example.com&limit=50" > top-paths.json
+curl "http://localhost:8080/api/v1/stats/summary?service=api-service&service_type=backend_name" > summary.json
+curl "http://localhost:8080/api/v1/stats/timeline?service=api-service&service_type=backend_name&hours=168" > timeline.json
+curl "http://localhost:8080/api/v1/stats/top/paths?service=api-service&service_type=backend_name&limit=50" > top-paths.json
+
+# Generate report excluding your own traffic
+curl "http://localhost:8080/api/v1/stats/summary?service=api-service&service_type=backend_name&exclude_own_ip=true" > summary-clean.json
 ```
 
 ### IP Investigation
@@ -1309,6 +1575,40 @@ For API-related issues, feature requests, or questions:
 
 - [GitHub Issues](https://github.com/K0lin/loglynx/issues)
 - [GitHub Discussions](https://github.com/K0lin/loglynx/discussions)
+
+---
+
+---
+
+## Migration Guide
+
+### Upgrading from Legacy `host` Parameter
+
+The legacy `host` parameter is still supported for backward compatibility, but it's recommended to migrate to the new service filtering parameters for better control and multi-service support.
+
+**Old way (still works):**
+```bash
+curl "http://localhost:8080/api/v1/stats/summary?host=api-service"
+```
+
+**New way (recommended):**
+```bash
+# Single service with auto-detection
+curl "http://localhost:8080/api/v1/stats/summary?service=api-service&service_type=auto"
+
+# Single service with specific type
+curl "http://localhost:8080/api/v1/stats/summary?service=api-service&service_type=backend_name"
+
+# Multiple services
+curl "http://localhost:8080/api/v1/stats/summary?services[]=api-prod&service_types[]=backend_name&services[]=api-staging&service_types[]=backend_name"
+```
+
+### New Features Available
+
+1. **Service Type Control**: Specify exactly which service identifier to use
+2. **Multi-Service Filtering**: Analyze multiple services in a single request
+3. **Hide My Traffic**: Exclude your own IP from analytics
+4. **Service Discovery**: Use `/services` endpoint to discover available services with types
 
 ---
 
