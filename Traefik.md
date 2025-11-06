@@ -563,7 +563,6 @@ sources:
 ## Additional Resources
 
 - **Traefik Access Logs Documentation:** https://doc.traefik.io/traefik/observability/access-logs/
-- **LogLynx Documentation:** See `docs/DEDUPLICATION_SYSTEM.md`
 - **Log Rotation:** https://linux.die.net/man/8/logrotate
 - **Fluent Bit:** https://docs.fluentbit.io/manual/
 
