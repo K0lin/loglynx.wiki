@@ -1,24 +1,16 @@
 # LogLynx Wiki
 
 ## Getting Started
-- [Home](Home)
-- [API Documentation](API-Documentation)
-- [Environment Variables](Environment-Variables)
+- [Home](Home) - Introduction and overview
+- [API Documentation](API-Documentation) - Complete API reference
+- [Environment Variables](Environment-Variables) - Configuration guide
 
 ## Deployment
-- [Standalone Deployment](Standalone-Deployment)
-- [Docker Deployment](Docker-Deployment)
+- [Standalone Deployment](Standalone-Deployment) - Native installation
+- [Docker Deployment](Docker-Deployment) - Container deployment
 
-## Documentation
-
-### Overview
-- **[Home](Home)** - Introduction and overview
-- **[API Documentation](API-Documentation)** - Complete API reference
-- **[Environment Variables](Environment-Variables)** - Configuration guide
-
-### Deployment Guides
-- **[Standalone Deployment](Standalone-Deployment)** - Native installation
-- **[Docker Deployment](Docker-Deployment)** - Container deployment
+## Reverse proxy recommended configuration
+- [Traefik](Traefik)
 
 ## Quick Links
 
