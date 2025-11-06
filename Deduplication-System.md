@@ -1,7 +1,5 @@
 # LogLynx Deduplication System - Complete Guide
 
-**Last Updated**: November 2025
-
 ---
 
 ## Table of Contents
