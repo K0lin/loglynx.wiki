@@ -1343,7 +1343,10 @@ curl http://localhost:8080/api/v1/domains
 
 ### GET /api/v1/stats/log-processing
 
-Returns information about log file processing progress.
+Returns information about log file processing progress. The percentage is intelligently calculated based on:
+1. **Record-based estimation**: Calculates average bytes per record and estimates total records in file
+2. **Byte-based fallback**: Uses file position vs file size if records aren't available yet  
+3. **Real-time updates**: Position updates every 500ms during active processing for smooth progress tracking
 
 **Request:**
 ```bash
@@ -1354,14 +1357,21 @@ curl http://localhost:8080/api/v1/stats/log-processing
 ```json
 [
   {
-    "sourceName": "traefik-access",
-    "filePath": "/traefik/logs/access.log",
-    "linesProcessed": 125487,
-    "lastReadAt": "2025-11-04T10:30:00Z",
-    "parserType": "traefik"
+    "log_source_name": "traefik-access",
+    "file_size": 104857600,
+    "bytes_processed": 52428800,
+    "percentage": 50.0,
+    "last_processed_at": "2025-11-06T10:30:15Z"
   }
 ]
 ```
+
+**Fields:**
+- `log_source_name`: Name of the log source being processed
+- `file_size`: Total size of the log file in bytes
+- `bytes_processed`: Number of bytes read from the file so far
+- `percentage`: Processing progress (0-100%), calculated using intelligent estimation based on processed records
+- `last_processed_at`: Timestamp of the last processing update (updates every 500ms during active processing)
 
 ---
 
