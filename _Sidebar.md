@@ -12,6 +12,9 @@
 ## Reverse proxy recommended configuration
 - [Traefik](Traefik)
 
+## Key features
+- [Deduplication System](Deduplication-System)
+
 ## Quick Links
 
 ### API Endpoints
