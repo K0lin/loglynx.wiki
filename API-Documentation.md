@@ -45,7 +45,8 @@ curl http://localhost:8080/health
 ```json
 {
   "status": "healthy",
-  "timestamp": "2025-11-04T10:30:00Z"
+  "timestamp": "2025-11-04T10:30:00Z",
+  "version":"1.0.0"
 }
 ```
 
