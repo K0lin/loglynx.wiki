@@ -905,7 +905,42 @@ Returns a single snapshot of current real-time metrics.
 curl http://localhost:8080/api/v1/realtime/metrics
 ```
 
-**Response:**
+**Response (v1.0.2+):**
+```json
+{
+  "request_rate": 45.3,
+  "error_rate": 2.3,
+  "avg_response_time": 89.5,
+  "active_connections": 123,
+  "status_2xx": 150,
+  "status_4xx": 5,
+  "status_5xx": 1,
+  "timestamp": "2025-11-03T14:32:15Z",
+  "top_ips": [
+    {
+      "ip": "192.168.1.100",
+      "country": "US",
+      "request_rate": 12.5
+    }
+  ],
+  "latest_requests": [
+    {
+      "id": 12345,
+      "timestamp": "2025-11-03T14:32:15Z",
+      "method": "GET",
+      "host": "api.example.com",
+      "backend_name": "api-service",
+      "path": "/api/v1/users",
+      "status_code": 200,
+      "response_time_ms": 45.2,
+      "geo_country": "US",
+      "client_ip": "192.168.1.100"
+    }
+  ]
+}
+```
+
+**Response (Up to v1.0.1):**
 ```json
 {
   "timestamp": "2025-11-04T10:30:00Z",
@@ -927,7 +962,7 @@ curl http://localhost:8080/api/v1/realtime/metrics
 
 ### GET /api/v1/realtime/stream
 
-Server-Sent Events (SSE) endpoint that streams real-time metrics. Updates every 2 seconds.
+Server-Sent Events (SSE) endpoint that streams real-time metrics. Updates every 1 second (v1.0.2+) or 2 seconds (v1.0.1).
 
 **Query Parameters:**
 - `host` (optional, string) - Filter by backend/service name
@@ -945,7 +980,12 @@ eventSource.onmessage = (event) => {
 };
 ```
 
-**Response (SSE stream):**
+**Response (SSE stream) (v1.0.2+):**
+```
+data: {"request_rate":45.3,"error_rate":2.3,"avg_response_time":89.5,"active_connections":123,"status_2xx":150,"status_4xx":5,"status_5xx":1,"timestamp":"2025-11-03T14:32:15Z",...}
+```
+
+**Response (SSE stream) (Up to v1.0.1):**
 ```
 data: {"timestamp":"2025-11-04T10:30:00Z","requestsPerSecond":45.3,"activeConnections":123,...}
 
@@ -963,7 +1003,21 @@ Returns real-time metrics broken down by service/backend.
 curl http://localhost:8080/api/v1/realtime/services
 ```
 
-**Response:**
+**Response (v1.0.2+):**
+```json
+[
+  {
+    "service_name": "api-service@docker",
+    "request_rate": 25.3
+  },
+  {
+    "service_name": "web-service@docker",
+    "request_rate": 20.0
+  }
+]
+```
+
+**Response (Up to v1.0.1):**
 ```json
 [
   {
