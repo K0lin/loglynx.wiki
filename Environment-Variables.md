@@ -299,6 +299,15 @@ LogLynx uses MaxMind GeoLite2 databases for IP geolocation. Download from [MaxMi
   SERVER_PRODUCTION=true     # Production mode (optimized, less logging)
   ```
 
+### TIMEZONE
+- **Type**: String (ISO 8601 format)
+- **Default**: `UTC`
+- **Required**: No
+- **Description**: This variable will be used by the frontend to display data based on the chosen timezone.
+- **Example**:
+  ```bash
+  TIMEZONE=UTC
+  ```
 ---
 
 ## Logging Configuration
@@ -400,6 +409,7 @@ LogLynx uses MaxMind GeoLite2 databases for IP geolocation. Download from [MaxMi
 | `SERVER_HOST` | string | `0.0.0.0` | No | Server bind address |
 | `SERVER_PORT` | integer | `8080` | No | Server listen port |
 | `SERVER_PRODUCTION` | boolean | `false` | No | Production mode flag |
+| `TIMEZONE` | string | `false` | No | Timezone ISO 8601 format |
 | **Logging** |
 | `LOG_LEVEL` | string | `info` | No | Log level (trace/debug/info/warn/error/fatal) |
 | **Performance** |
