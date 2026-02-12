@@ -16,6 +16,9 @@
 ## Key features
 - [Deduplication System](Deduplication-System)
 
+## Side features
+- [LogLynx Widget Guide](LogLynx-Widget-Guide)
+
 ## Quick Links
 
 ### API Endpoints
