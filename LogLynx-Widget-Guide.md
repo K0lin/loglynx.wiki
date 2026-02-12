@@ -1,5 +1,3 @@
-# LogLynx Widget Guide
-
 This guide explains how to use LogLynx widgets to embed compact analytics in dashboards like Homarr, Home Assistant, or any other platform that supports iframes.
 
 ## Table of Contents
