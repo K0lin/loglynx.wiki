@@ -25,7 +25,7 @@ LogLynx provides a compact widget page and API endpoints designed for embedding 
 
 | Mode | URL Parameter | Description | Refresh Rate |
 |------|---------------|-------------|--------------|
-| **Realtime** | (default) | Live metrics from last hour | 5 seconds |
+| **Realtime** | `?time=realtime` (default) | Live metrics from last hour | 5 seconds |
 | **Summary** | `?time=1h`, `?time=24h`, `?time=7d`, `?time=30d` | Aggregated data for time period | 60 seconds |
 
 ---
@@ -387,3 +387,7 @@ add_header Content-Security-Policy "frame-ancestors 'self' https://your-homarr-d
 2. **CORS**: Widget page allows embedding from any origin. Restrict if needed via reverse proxy configuration.
 
 3. **Data Exposure**: Widget shows aggregate statistics only, no sensitive data like IP addresses or request details.
+
+---
+
+**Last Updated**: June 2026
