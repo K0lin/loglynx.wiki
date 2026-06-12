@@ -21,6 +21,7 @@ nano .env
 - [GeoIP Configuration](#geoip-configuration)
 - [Log Sources Configuration](#log-sources-configuration)
 - [Web Server Configuration](#web-server-configuration)
+- [Anonymous Usage Telemetry](#anonymous-usage-telemetry)
 - [Logging Configuration](#logging-configuration)
 - [Performance Tuning](#performance-tuning)
 - [Complete Reference Table](#complete-reference-table)
@@ -309,15 +310,78 @@ LogLynx uses MaxMind GeoLite2 databases for IP geolocation. Download from [MaxMi
   TIMEZONE=UTC
   ```
 
-### WIDGET_ENABLED
+### DASHBOARD_ENABLED
 - **Type**: Boolean
-- **Default**: `false`
+- **Default**: `true`
 - **Required**: No
-- **Description**: This variable enables displaying widgets for iframe integrations.
+- **Description**: Enable or disable the dashboard web UI. When set to `false`, only the API routes at `/api/v1` are exposed. Useful for headless/API-only deployments or security-focused setups.
 - **Example**:
   ```bash
-  WIDGET_ENABLED=true
+  DASHBOARD_ENABLED=true     # Full dashboard (default)
+  DASHBOARD_ENABLED=false    # API-only mode (no HTML pages served)
   ```
+
+### SPLASH_SCREEN_ENABLED
+- **Type**: Boolean
+- **Default**: `true`
+- **Required**: No
+- **Description**: Show a loading splash screen while initial log ingestion is in progress. Set to `false` to skip it and go directly to the dashboard.
+- **Example**:
+  ```bash
+  SPLASH_SCREEN_ENABLED=true     # Show loading screen on startup (default)
+  SPLASH_SCREEN_ENABLED=false    # Skip splash screen
+  ```
+
+### WIDGET_ENABLED
+- **Type**: Boolean
+- **Default**: `true`
+- **Required**: No
+- **Description**: Enable or disable the widget page (`/widget`) and widget API endpoints. Useful to hide widget endpoints on public instances.
+- **Example**:
+  ```bash
+  WIDGET_ENABLED=true     # Enable widgets (default)
+  WIDGET_ENABLED=false    # Disable widgets
+  ```
+
+---
+
+## Anonymous Usage Telemetry
+
+LogLynx can send an anonymous heartbeat ping to the project maintainers so they can estimate the number of active instances. **No personal data, hostnames, IP addresses, domain names, log paths, or traffic data are ever sent.** The only information included is a hashed instance identifier, the app version, and the Go runtime version.
+
+### LOGLYNX_USAGE_TELEMETRY
+- **Type**: Boolean
+- **Default**: `true`
+- **Required**: No
+- **Description**: Enable or disable anonymous usage telemetry. Set to `false` to opt out entirely.
+- **Example**:
+  ```bash
+  LOGLYNX_USAGE_TELEMETRY=true     # Opt in (default)
+  LOGLYNX_USAGE_TELEMETRY=false    # Opt out
+  ```
+
+### LOGLYNX_USAGE_TELEMETRY_ENDPOINT
+- **Type**: String (URL)
+- **Default**: `""` (uses the endpoint embedded at build time via `-ldflags`)
+- **Required**: No
+- **Description**: Override the telemetry endpoint URL. Official Docker images have the endpoint embedded at build time; self-built binaries can set this to point to a custom collector or leave it empty to disable sending.
+- **Example**:
+  ```bash
+  LOGLYNX_USAGE_TELEMETRY_ENDPOINT=     # Use embedded build endpoint (default)
+  ```
+
+### LOGLYNX_USAGE_TELEMETRY_INTERVAL
+- **Type**: Duration
+- **Default**: `1h`
+- **Required**: No
+- **Description**: How often to send heartbeat pings after the initial startup ping.
+- **Format**: Go duration format (e.g., `30m`, `1h`, `6h`)
+- **Example**:
+  ```bash
+  LOGLYNX_USAGE_TELEMETRY_INTERVAL=1h    # Ping every hour (default)
+  LOGLYNX_USAGE_TELEMETRY_INTERVAL=6h    # Less frequent pings
+  ```
+
 ---
 
 ## Logging Configuration
@@ -419,12 +483,18 @@ LogLynx uses MaxMind GeoLite2 databases for IP geolocation. Download from [MaxMi
 | `SERVER_HOST` | string | `0.0.0.0` | No | Server bind address |
 | `SERVER_PORT` | integer | `8080` | No | Server listen port |
 | `SERVER_PRODUCTION` | boolean | `false` | No | Production mode flag |
-| `TIMEZONE` | string | `false` | No | Timezone ISO 8601 format |
-| `WIDGET_ENABLED` | boolean | `false` | No | Displaying widgets for iframes |
+| `TIMEZONE` | string | `UTC` | No | Timezone ISO 8601 format |
+| `DASHBOARD_ENABLED` | boolean | `true` | No | Enable dashboard UI (false = API-only mode) |
+| `SPLASH_SCREEN_ENABLED` | boolean | `true` | No | Show splash screen during initial ingestion |
+| `WIDGET_ENABLED` | boolean | `true` | No | Enable widget page and endpoints |
+| **Telemetry** |
+| `LOGLYNX_USAGE_TELEMETRY` | boolean | `true` | No | Enable anonymous heartbeat telemetry |
+| `LOGLYNX_USAGE_TELEMETRY_ENDPOINT` | string | `""` | No | Telemetry endpoint URL override |
+| `LOGLYNX_USAGE_TELEMETRY_INTERVAL` | duration | `1h` | No | Heartbeat ping interval |
 | **Logging** |
 | `LOG_LEVEL` | string | `info` | No | Log level (trace/debug/info/warn/error/fatal) |
 | **Performance** |
-| `METRICS_INTERVAL` | duration | `5s` | No | Metrics collection interval |
+| `METRICS_INTERVAL` | duration | `1s` | No | Metrics collection interval |
 | `BATCH_SIZE` | integer | `1000` | No | Bulk insert batch size |
 | `WORKER_POOL_SIZE` | integer | `4` | No | Log processing workers |
 
@@ -648,4 +718,4 @@ ERROR: TRAEFIK_LOG_FORMAT must be one of: auto, json, clf
 
 ---
 
-**Last Updated**: November 2025
+**Last Updated**: June 2026
