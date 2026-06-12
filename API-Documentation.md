@@ -20,9 +20,12 @@ LogLynx provides a comprehensive REST API for programmatic access to all analyti
 - [Top Statistics](#top-statistics)
 - [Distribution Statistics](#distribution-statistics)
 - [Performance Metrics](#performance-metrics)
+- [Period Comparison](#period-comparison)
+- [Comparison Snapshots](#comparison-snapshots)
 - [Recent Requests](#recent-requests)
 - [Real-time Streaming](#real-time-streaming)
 - [IP Analytics](#ip-analytics)
+- [IP Tagging](#ip-tagging)
 - [Utility Endpoints](#utility-endpoints)
 - [Common Query Parameters](#common-query-parameters)
 - [Response Formats](#response-formats)
@@ -142,14 +145,15 @@ curl http://localhost:8080/api/v1/services
 
 ## Hide My Traffic
 
-Endpoints that return request data support excluding your own IP address from results.
+Endpoints that return request data support excluding your own IP address and additional manually specified IPs from results.
 
 ### Parameters
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `exclude_own_ip` | boolean | `false` | Set to `true` to exclude requests from your IP |
-| `exclude_services[]` | string[] | - | Optional: Service names to exclude your IP from (if omitted, excludes from ALL services) |
+| `exclude_own_ip` | boolean | `false` | Set to `true` to exclude requests from your detected IP |
+| `excluded_ips[]` | string[] | - | Additional IP addresses to exclude manually (can be combined with `exclude_own_ip`) |
+| `exclude_services[]` | string[] | - | Optional: Service names to exclude the IPs from (if omitted, excludes from ALL services) |
 | `exclude_service_types[]` | enum[] | - | Corresponding service types for `exclude_services[]` |
 
 ### Examples
@@ -159,6 +163,11 @@ Endpoints that return request data support excluding your own IP address from re
 curl "http://localhost:8080/api/v1/stats/summary?exclude_own_ip=true"
 ```
 
+**Hide my traffic and additional IPs:**
+```bash
+curl "http://localhost:8080/api/v1/stats/summary?exclude_own_ip=true&excluded_ips[]=10.0.0.5&excluded_ips[]=10.0.0.6"
+```
+
 **Hide my traffic only on specific services:**
 ```bash
 curl "http://localhost:8080/api/v1/requests/recent?exclude_own_ip=true&exclude_services[]=admin-panel&exclude_service_types[]=backend_name"
@@ -166,16 +175,16 @@ curl "http://localhost:8080/api/v1/requests/recent?exclude_own_ip=true&exclude_s
 
 **Combine with service filtering:**
 ```bash
-# View api-service stats excluding my own requests
 curl "http://localhost:8080/api/v1/stats/summary?service=api-service&service_type=backend_name&exclude_own_ip=true"
 ```
 
 ### How It Works
 
 - The server automatically detects your IP address from the request
-- When `exclude_own_ip=true` is set:
-  - Without `exclude_services[]`: Your IP is excluded from **all services**
-  - With `exclude_services[]`: Your IP is excluded only from the **specified services**
+- `excluded_ips[]` lets you manually specify extra IPs to exclude in addition to your own
+- When filtering is active:
+  - Without `exclude_services[]`: All listed IPs are excluded from **all services**
+  - With `exclude_services[]`: All listed IPs are excluded only from the **specified services**
 - Perfect for getting accurate analytics when testing or administering your services
 
 ---
@@ -824,6 +833,154 @@ curl http://localhost:8080/api/v1/stats/performance/response-time
 
 ---
 
+## Period Comparison
+
+### POST /api/v1/stats/compare
+
+Compare traffic and analytics across 2 to 4 arbitrary time ranges in a single request. Each period returns its own full analytics snapshot (summary, timeline, top lists, distributions). Useful for "this week vs last week", "Q3 vs Q4", or any custom date range comparison.
+
+**Supports service filtering and hide-my-traffic query parameters** (same as other stats endpoints).
+
+**Request body:**
+```json
+{
+  "periods": [
+    {
+      "label": "Last 7 days",
+      "start": "2025-11-01T00:00:00Z",
+      "end":   "2025-11-08T00:00:00Z"
+    },
+    {
+      "label": "Previous 7 days",
+      "start": "2025-10-25T00:00:00Z",
+      "end":   "2025-11-01T00:00:00Z"
+    }
+  ],
+  "top_limit": 10
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `periods` | array | Yes | Between 2 and 4 period objects |
+| `periods[].label` | string | No | Human-readable label (auto-generated if omitted) |
+| `periods[].start` | datetime | Yes | Period start (inclusive) |
+| `periods[].end` | datetime | Yes | Period end (exclusive, must be after start) |
+| `top_limit` | integer | No | Number of top items per list (default 10) |
+
+**Request:**
+```bash
+curl -X POST "http://localhost:8080/api/v1/stats/compare" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "periods": [
+      {"label": "This week", "start": "2025-11-01T00:00:00Z", "end": "2025-11-08T00:00:00Z"},
+      {"label": "Last week", "start": "2025-10-25T00:00:00Z", "end": "2025-11-01T00:00:00Z"}
+    ],
+    "top_limit": 10
+  }'
+```
+
+**Response:**
+```json
+{
+  "generated_at": "2025-11-08T10:00:00Z",
+  "top_limit": 10,
+  "periods": [
+    {
+      "label": "This week",
+      "start": "2025-11-01T00:00:00Z",
+      "end":   "2025-11-08T00:00:00Z",
+      "summary": { "total_requests": 87430, "unique_visitors": 2341, "..." : "..." },
+      "timeline": [ { "hour": "2025-11-01T00:00:00Z", "requests": 312, "..." : "..." } ],
+      "top_paths": [ { "path": "/api/v1/users", "hits": 5432, "..." : "..." } ],
+      "status_code_distribution": [ { "status_code": 200, "count": 81000 } ],
+      "device_types": [ { "device_type": "desktop", "count": 60000 } ]
+    },
+    {
+      "label": "Last week",
+      "...": "..."
+    }
+  ]
+}
+```
+
+---
+
+## Comparison Snapshots
+
+Snapshots let you save a comparison result and share it via a unique URL token. Snapshots are scoped to a session cookie (`loglynx_compare_owner`) so each browser session manages its own snapshots.
+
+### POST /api/v1/compare/snapshots
+
+Store a comparison result for later retrieval.
+
+**Request body:**
+```json
+{
+  "title": "Q3 vs Q4 2025",
+  "payload": { "...": "ComparisonResult JSON object..." },
+  "expires_at": "2026-01-01T00:00:00Z"
+}
+```
+
+**Request:**
+```bash
+curl -X POST "http://localhost:8080/api/v1/compare/snapshots" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "My comparison", "payload": { "..." : "..." }}'
+```
+
+**Response:**
+```json
+{
+  "id": 1,
+  "token": "a1b2c3d4e5f6789abc",
+  "title": "My comparison",
+  "payload": "{...}",
+  "active": true,
+  "expires_at": null,
+  "created_at": "2025-11-08T10:00:00Z",
+  "updated_at": "2025-11-08T10:00:00Z"
+}
+```
+
+### GET /api/v1/compare/snapshots
+
+List all snapshots owned by the current session.
+
+```bash
+curl "http://localhost:8080/api/v1/compare/snapshots"
+```
+
+### GET /api/v1/compare/snapshots/{token}
+
+Retrieve a snapshot by token. The snapshot page is accessible at `/compare/{token}`.
+
+```bash
+curl "http://localhost:8080/api/v1/compare/snapshots/a1b2c3d4e5f6789abc"
+```
+
+### PATCH /api/v1/compare/snapshots/{token}
+
+Update a snapshot's active state or expiry date.
+
+```bash
+curl -X PATCH "http://localhost:8080/api/v1/compare/snapshots/a1b2c3d4e5f6789abc" \
+  -H "Content-Type: application/json" \
+  -d '{"active": false}'
+```
+
+### DELETE /api/v1/compare/snapshots/{token}
+
+Delete a snapshot permanently.
+
+```bash
+curl -X DELETE "http://localhost:8080/api/v1/compare/snapshots/a1b2c3d4e5f6789abc"
+```
+
+---
+
 ## Recent Requests
 
 ### GET /api/v1/requests/recent
@@ -905,11 +1062,12 @@ Returns a single snapshot of current real-time metrics.
 curl http://localhost:8080/api/v1/realtime/metrics
 ```
 
-**Response (v1.0.2+):**
+**Response:**
 ```json
 {
   "request_rate": 45.3,
   "error_rate": 2.3,
+  "bandwidth_rate": 1048576.5,
   "avg_response_time": 89.5,
   "active_connections": 123,
   "status_2xx": 150,
@@ -920,7 +1078,9 @@ curl http://localhost:8080/api/v1/realtime/metrics
     {
       "ip": "192.168.1.100",
       "country": "US",
-      "request_rate": 12.5
+      "request_rate": 12.5,
+      "bandwidth": 5242880,
+      "bandwidth_rate": 349525.3
     }
   ],
   "latest_requests": [
@@ -1332,6 +1492,79 @@ curl "http://localhost:8080/api/v1/ip/192.168.1.100/recent-requests?limit=25"
 
 ---
 
+## IP Tagging
+
+Assign friendly names and searchable tags to IP addresses for easier identification in the dashboard.
+
+### POST /api/v1/ip/tags
+
+Create or update a tag record for an IP address.
+
+**Request body:**
+```json
+{
+  "ip_address": "192.168.1.100",
+  "friendly_name": "Office VPN",
+  "tags": "internal,trusted"
+}
+```
+
+```bash
+curl -X POST "http://localhost:8080/api/v1/ip/tags" \
+  -H "Content-Type: application/json" \
+  -d '{"ip_address": "192.168.1.100", "friendly_name": "Office VPN", "tags": "internal,trusted"}'
+```
+
+**Response:**
+```json
+{
+  "id": 1,
+  "ip_address": "192.168.1.100",
+  "friendly_name": "Office VPN",
+  "tags": "internal,trusted",
+  "created_at": "2025-11-04T10:00:00Z",
+  "updated_at": "2025-11-04T10:00:00Z"
+}
+```
+
+### GET /api/v1/ip/tags
+
+Returns all IP tag records.
+
+```bash
+curl "http://localhost:8080/api/v1/ip/tags"
+```
+
+### GET /api/v1/ip/tags/{ip}
+
+Returns the tag record for a specific IP address.
+
+```bash
+curl "http://localhost:8080/api/v1/ip/tags/192.168.1.100"
+```
+
+**Response:**
+```json
+{
+  "id": 1,
+  "ip_address": "192.168.1.100",
+  "friendly_name": "Office VPN",
+  "tags": "internal,trusted",
+  "created_at": "2025-11-04T10:00:00Z",
+  "updated_at": "2025-11-04T10:30:00Z"
+}
+```
+
+### DELETE /api/v1/ip/tags/{ip}
+
+Removes all tag data assigned to the specified IP address.
+
+```bash
+curl -X DELETE "http://localhost:8080/api/v1/ip/tags/192.168.1.100"
+```
+
+---
+
 ## Utility Endpoints
 
 ### GET /api/v1/services
@@ -1677,4 +1910,4 @@ curl "http://localhost:8080/api/v1/stats/summary?services[]=api-prod&service_typ
 
 ---
 
-**Last Updated**: November 2025
+**Last Updated**: June 2026
