@@ -197,6 +197,8 @@ LogLynx uses MaxMind GeoLite2 databases for IP geolocation. Download from [MaxMi
 
 ## Log Sources Configuration
 
+LogLynx currently includes built-in parsers for Traefik, Caddy, Nginx, Apache, and HAProxy access logs. See the per-source wiki pages for format examples and recommended proxy/server configuration.
+
 ### TRAEFIK_LOG_PATH
 - **Type**: String (file path)
 - **Default**: `traefik/logs/access.log`
@@ -301,13 +303,14 @@ LogLynx uses MaxMind GeoLite2 databases for IP geolocation. Download from [MaxMi
   ```
 
 ### TIMEZONE
-- **Type**: String (ISO 8601 format)
+- **Type**: String (IANA timezone name)
 - **Default**: `UTC`
 - **Required**: No
-- **Description**: This variable will be used by the frontend to display data based on the chosen timezone.
+- **Description**: This variable is passed to the frontend and used to display chart labels and timestamps in the chosen timezone. If `TIMEZONE` is not set, LogLynx falls back to Docker's standard `TZ` environment variable, then `UTC`.
 - **Example**:
   ```bash
   TIMEZONE=UTC
+  TIMEZONE=Europe/Amsterdam
   ```
 
 ### DASHBOARD_ENABLED
@@ -342,6 +345,35 @@ LogLynx uses MaxMind GeoLite2 databases for IP geolocation. Download from [MaxMi
   WIDGET_ENABLED=true     # Enable widgets (default)
   WIDGET_ENABLED=false    # Disable widgets
   ```
+
+---
+
+## Alerting Configuration
+
+### ALERTS_ENABLED
+- **Type**: Boolean
+- **Default**: `true`
+- **Required**: No
+- **Description**: Enable or disable the alerting engine and Alerting page/API. When disabled, alert rules and channels remain stored but are not evaluated.
+- **Example**:
+  ```bash
+  ALERTS_ENABLED=true     # Evaluate alert rules (default)
+  ALERTS_ENABLED=false    # Disable alert evaluation
+  ```
+
+### ALERTS_EVAL_INTERVAL
+- **Type**: Duration
+- **Default**: `30s`
+- **Required**: No
+- **Description**: How often the alerting engine evaluates enabled rules against recent request data.
+- **Format**: Go duration format (e.g., `15s`, `30s`, `1m`, `5m`)
+- **Example**:
+  ```bash
+  ALERTS_EVAL_INTERVAL=30s
+  ALERTS_EVAL_INTERVAL=1m
+  ```
+
+Alert notification credentials are configured per channel in the UI or API and stored in the database as channel-specific JSON. Supported channel types are Discord, Email/SMTP, Telegram, and generic HTTPS webhooks.
 
 ---
 
@@ -483,10 +515,13 @@ LogLynx can send an anonymous heartbeat ping to the project maintainers so they 
 | `SERVER_HOST` | string | `0.0.0.0` | No | Server bind address |
 | `SERVER_PORT` | integer | `8080` | No | Server listen port |
 | `SERVER_PRODUCTION` | boolean | `false` | No | Production mode flag |
-| `TIMEZONE` | string | `UTC` | No | Timezone ISO 8601 format |
+| `TIMEZONE` | string | `UTC` | No | Dashboard timezone; falls back to `TZ` if unset |
 | `DASHBOARD_ENABLED` | boolean | `true` | No | Enable dashboard UI (false = API-only mode) |
 | `SPLASH_SCREEN_ENABLED` | boolean | `true` | No | Show splash screen during initial ingestion |
 | `WIDGET_ENABLED` | boolean | `true` | No | Enable widget page and endpoints |
+| **Alerting** |
+| `ALERTS_ENABLED` | boolean | `true` | No | Enable alert rule evaluation |
+| `ALERTS_EVAL_INTERVAL` | duration | `30s` | No | Alert rule evaluation interval |
 | **Telemetry** |
 | `LOGLYNX_USAGE_TELEMETRY` | boolean | `true` | No | Enable anonymous heartbeat telemetry |
 | `LOGLYNX_USAGE_TELEMETRY_ENDPOINT` | string | `""` | No | Telemetry endpoint URL override |
