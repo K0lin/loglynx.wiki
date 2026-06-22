@@ -15,6 +15,7 @@
 
 ## Key features
 - [Deduplication System](Deduplication-System)
+- [Alert System](alerting)
 
 ## Side features
 - [LogLynx Widget Guide](LogLynx-Widget-Guide)
