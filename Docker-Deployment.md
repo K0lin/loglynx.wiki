@@ -10,6 +10,7 @@ This guide covers deploying LogLynx using Docker and Docker Compose.
 - [Quick Start](#quick-start)
 - [Docker Run](#docker-run)
 - [Docker Compose](#docker-compose)
+- [Compose Healthcheck](#compose-healthcheck)
 - [Volume Mounts](#volume-mounts)
 - [Environment Variables](#environment-variables)
 - [Building the Image](#building-the-image)
@@ -209,8 +210,8 @@ docker stats loglynx
 # Inspect container
 docker inspect loglynx
 
-# Execute command inside container
-docker exec -it loglynx sh
+# Run the built-in healthcheck command
+docker exec loglynx /usr/local/bin/loglynx healthcheck
 ```
 
 ---
@@ -247,6 +248,42 @@ services:
       - ./data:/data
       - ./geoip:/app/geoip:ro
       - /var/log/traefik:/traefik/logs:ro
+```
+
+### Compose Healthcheck
+
+The LogLynx runtime image is distroless, so it does not include `/bin/sh`, `curl`, or `wget`. If you want to define the healthcheck directly in `docker-compose.yml`, call the LogLynx binary instead of a shell command.
+
+```yaml
+version: '3.8'
+
+services:
+  loglynx:
+    image: K0lin/loglynx:latest
+    container_name: loglynx
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - DB_PATH=/data/loglynx.db
+      - TRAEFIK_LOG_PATH=/traefik/logs/access.log
+      - SERVER_PORT=8080
+    volumes:
+      - ./data:/data
+      - /var/log/traefik:/traefik/logs:ro
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/loglynx", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+```
+
+You can inspect the result with:
+
+```bash
+docker compose ps
+docker inspect --format='{{json .State.Health}}' loglynx
 ```
 
 ### Compose with Build
@@ -292,8 +329,8 @@ docker-compose up -d --build
 # View running services
 docker-compose ps
 
-# Execute command
-docker-compose exec loglynx sh
+# Run the built-in healthcheck command
+docker compose exec loglynx /usr/local/bin/loglynx healthcheck
 ```
 
 ---
