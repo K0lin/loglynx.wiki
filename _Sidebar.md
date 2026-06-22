@@ -12,6 +12,7 @@
 ## Reverse proxy recommended configuration
 - [Traefik](Traefik)
 - [Caddy](Caddy)
+- [Nginx](Nginx-Logs)
 
 ## Key features
 - [Deduplication System](Deduplication-System)
