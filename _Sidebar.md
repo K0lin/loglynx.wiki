@@ -13,6 +13,7 @@
 - [Traefik](Traefik)
 - [Caddy](Caddy)
 - [Nginx](Nginx-Logs)
+- [Apache](Apache-Logs)
 
 ## Key features
 - [Deduplication System](Deduplication-System)
